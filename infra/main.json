@@ -4,8 +4,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.41.2.15936",
-      "templateHash": "5142358845842653047"
+      "version": "0.47.16.16243",
+      "templateHash": "9153094115697373860"
     }
   },
   "parameters": {
@@ -31,6 +31,13 @@
         "description": "Project name for tagging"
       }
     },
+    "owner": {
+      "type": "string",
+      "defaultValue": "unknown",
+      "metadata": {
+        "description": "Owner tag value for governance tracking"
+      }
+    },
     "principalId": {
       "type": "string",
       "defaultValue": "",
@@ -51,7 +58,8 @@
       "Environment": "[parameters('environment')]",
       "ManagedBy": "Bicep",
       "Project": "[parameters('projectName')]",
-      "SecurityControl": "Ignore"
+      "SecurityControl": "Ignore",
+      "Owner": "[parameters('owner')]"
     },
     "logAnalyticsName": "[format('log-{0}-{1}', parameters('projectName'), parameters('environment'))]",
     "nsgName": "[format('nsg-compute-{0}', parameters('environment'))]",
@@ -59,7 +67,8 @@
     "publicIpName": "[format('pip-{0}-{1}', parameters('projectName'), parameters('environment'))]",
     "vmName": "[format('vm-linuxvm-{0}', parameters('environment'))]",
     "cosmosName": "[format('cosmos-linuxvm-{0}-{1}', parameters('environment'), take(variables('uniqueSuffix'), 6))]",
-    "cosmosDataContributorRoleId": "00000000-0000-0000-0000-000000000002"
+    "cosmosDataContributorRoleId": "00000000-0000-0000-0000-000000000002",
+    "dataCollectionRuleName": "[format('dcr-{0}-{1}', parameters('projectName'), parameters('environment'))]"
   },
   "resources": [
     {
@@ -69,6 +78,114 @@
       "properties": {
         "tags": "[variables('tags')]"
       }
+    },
+    {
+      "type": "Microsoft.Compute/virtualMachines/extensions",
+      "apiVersion": "2024-07-01",
+      "name": "[format('{0}/{1}', variables('vmName'), 'AzureMonitorLinuxAgent')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "publisher": "Microsoft.Azure.Monitor",
+        "type": "AzureMonitorLinuxAgent",
+        "typeHandlerVersion": "1.0",
+        "autoUpgradeMinorVersion": true,
+        "enableAutomaticUpgrade": true
+      }
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRules",
+      "apiVersion": "2024-03-11",
+      "name": "[variables('dataCollectionRuleName')]",
+      "location": "[parameters('location')]",
+      "kind": "Linux",
+      "tags": "[variables('tags')]",
+      "properties": {
+        "description": "Collect Linux VM heartbeat, syslog, and key performance counters",
+        "destinations": {
+          "logAnalytics": [
+            {
+              "name": "logAnalyticsDestination",
+              "workspaceResourceId": "[reference(resourceId('Microsoft.Resources/deployments', 'log-analytics-deploy'), '2025-04-01').outputs.resourceId.value]"
+            }
+          ]
+        },
+        "dataSources": {
+          "syslog": [
+            {
+              "name": "syslogDataSource",
+              "streams": [
+                "Microsoft-Syslog"
+              ],
+              "facilityNames": [
+                "auth",
+                "authpriv",
+                "cron",
+                "daemon",
+                "kern",
+                "syslog",
+                "user"
+              ],
+              "logLevels": [
+                "Warning",
+                "Error",
+                "Critical",
+                "Alert",
+                "Emergency"
+              ]
+            }
+          ],
+          "performanceCounters": [
+            {
+              "name": "perfCounterDataSource",
+              "streams": [
+                "Microsoft-Perf"
+              ],
+              "samplingFrequencyInSeconds": 60,
+              "counterSpecifiers": [
+                "\\Processor(_Total)\\% Processor Time",
+                "\\Memory\\% Used Memory",
+                "\\Logical Disk(_Total)\\% Used Inodes",
+                "\\Logical Disk(_Total)\\% Used Space"
+              ]
+            }
+          ]
+        },
+        "dataFlows": [
+          {
+            "streams": [
+              "Microsoft-Syslog"
+            ],
+            "destinations": [
+              "logAnalyticsDestination"
+            ]
+          },
+          {
+            "streams": [
+              "Microsoft-Perf"
+            ],
+            "destinations": [
+              "logAnalyticsDestination"
+            ]
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'log-analytics-deploy')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Insights/dataCollectionRuleAssociations",
+      "apiVersion": "2024-03-11",
+      "scope": "[resourceId('Microsoft.Compute/virtualMachines', variables('vmName'))]",
+      "name": "[format('{0}-ama-association', variables('vmName'))]",
+      "properties": {
+        "dataCollectionRuleId": "[resourceId('Microsoft.Insights/dataCollectionRules', variables('dataCollectionRuleName'))]",
+        "description": "Associate Linux VM with DCR for Heartbeat and operational telemetry"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Compute/virtualMachines/extensions', variables('vmName'), 'AzureMonitorLinuxAgent')]",
+        "[resourceId('Microsoft.Insights/dataCollectionRules', variables('dataCollectionRuleName'))]"
+      ]
     },
     {
       "type": "Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignments",
@@ -125,8 +242,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.41.2.15936",
-              "templateHash": "3230106902930956526"
+              "version": "0.47.16.16243",
+              "templateHash": "483437073714920651"
             }
           },
           "parameters": {
@@ -3514,8 +3631,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.41.2.15936",
-              "templateHash": "28496952698937041"
+              "version": "0.47.16.16243",
+              "templateHash": "6573443791472158252"
             }
           },
           "parameters": {
@@ -6108,7 +6225,7 @@
             "value": "[variables('tags')]"
           },
           "vmSize": {
-            "value": "Standard_B2s"
+            "value": "Standard_D2as_v7"
           },
           "sshPublicKey": {
             "value": "[parameters('sshPublicKey')]"
@@ -6129,8 +6246,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.41.2.15936",
-              "templateHash": "6447752430875699306"
+              "version": "0.47.16.16243",
+              "templateHash": "4288842441773742863"
             }
           },
           "parameters": {
@@ -6232,7 +6349,7 @@
                     "value": {
                       "diskSizeGB": 32,
                       "managedDisk": {
-                        "storageAccountType": "Premium_LRS"
+                        "storageAccountType": "StandardSSD_LRS"
                       },
                       "caching": "ReadWrite",
                       "createOption": "FromImage"
@@ -6256,6 +6373,7 @@
                     "value": [
                       {
                         "nicSuffix": "-nic-01",
+                        "enableAcceleratedNetworking": false,
                         "ipConfigurations": [
                           {
                             "name": "ipconfig01",
@@ -15697,8 +15815,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.41.2.15936",
-              "templateHash": "14516257995194584140"
+              "version": "0.47.16.16243",
+              "templateHash": "11017036394449577264"
             }
           },
           "parameters": {
@@ -15764,24 +15882,24 @@
                   "sqlDatabases": {
                     "value": [
                       {
-                        "name": "logistics-db",
+                        "name": "logistics",
                         "containers": [
                           {
                             "name": "shipments",
                             "paths": [
-                              "/customerId"
+                              "/id"
                             ]
                           },
                           {
                             "name": "vehicles",
                             "paths": [
-                              "/depotId"
+                              "/id"
                             ]
                           },
                           {
                             "name": "routes",
                             "paths": [
-                              "/regionId"
+                              "/id"
                             ]
                           }
                         ]
@@ -15793,6 +15911,14 @@
                   },
                   "minimumTlsVersion": {
                     "value": "Tls12"
+                  },
+                  "networkRestrictions": {
+                    "value": {
+                      "publicNetworkAccess": "Enabled",
+                      "networkAclBypass": "None",
+                      "ipRules": [],
+                      "virtualNetworkRules": []
+                    }
                   },
                   "diagnosticSettings": {
                     "value": [
@@ -21776,6 +21902,13 @@
         "description": "Cosmos DB account name"
       },
       "value": "[reference(resourceId('Microsoft.Resources/deployments', 'cosmos-db-deploy'), '2025-04-01').outputs.resourceName.value]"
+    },
+    "vmTelemetryDcrId": {
+      "type": "string",
+      "metadata": {
+        "description": "Data Collection Rule ID for VM telemetry"
+      },
+      "value": "[resourceId('Microsoft.Insights/dataCollectionRules', variables('dataCollectionRuleName'))]"
     },
     "sshCommand": {
       "type": "string",

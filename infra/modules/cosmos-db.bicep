@@ -32,24 +32,24 @@ module cosmosAccount 'br/public:avm/res/document-db/database-account:0.19.0' = {
     ]
     sqlDatabases: [
       {
-        name: 'logistics-db'
+        name: 'logistics'
         containers: [
           {
             name: 'shipments'
             paths: [
-              '/customerId'
+              '/id'
             ]
           }
           {
             name: 'vehicles'
             paths: [
-              '/depotId'
+              '/id'
             ]
           }
           {
             name: 'routes'
             paths: [
-              '/regionId'
+              '/id'
             ]
           }
         ]
@@ -57,6 +57,14 @@ module cosmosAccount 'br/public:avm/res/document-db/database-account:0.19.0' = {
     ]
     disableLocalAuthentication: true
     minimumTlsVersion: 'Tls12'
+    // Scoped-demo: public endpoint is required so the VM (public IP) can reach Cosmos.
+    // Access is still AAD-only because disableLocalAuthentication=true.
+    networkRestrictions: {
+      publicNetworkAccess: 'Enabled'
+      networkAclBypass: 'None'
+      ipRules: []
+      virtualNetworkRules: []
+    }
     diagnosticSettings: [
       {
         workspaceResourceId: logAnalyticsWorkspaceResourceId

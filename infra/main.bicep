@@ -15,6 +15,9 @@ param environment string
 @description('Project name for tagging')
 param projectName string = 'linux-vm-cosmosdb'
 
+@description('Owner tag value for governance tracking')
+param owner string = 'unknown'
+
 @description('Principal ID of the deploying user. Azure Developer CLI populates this automatically.')
 param principalId string = ''
 
@@ -33,6 +36,7 @@ var tags = {
   ManagedBy: 'Bicep'
   Project: projectName
   SecurityControl: 'Ignore'
+  Owner: owner
 }
 
 // Resource naming — CAF conventions
@@ -45,6 +49,7 @@ var cosmosName = 'cosmos-linuxvm-${environment}-${take(uniqueSuffix, 6)}'
 
 // Cosmos DB Built-in Data Contributor role (data plane)
 var cosmosDataContributorRoleId = '00000000-0000-0000-0000-000000000002'
+var dataCollectionRuleName = 'dcr-${projectName}-${environment}'
 
 // ============================================================================
 // Tag the Resource Group (azd creates it without tags)
@@ -92,7 +97,9 @@ module vm 'modules/virtual-machine.bicep' = {
     name: vmName
     location: location
     tags: tags
-    vmSize: 'Standard_B2s'
+    // Standard_B2s is capacity-restricted in eastus2 during this deployment;
+    // Standard_D2as_v7 provides the same 2 vCPU demo profile with 8 GiB memory.
+    vmSize: 'Standard_D2as_v7'
     sshPublicKey: sshPublicKey
     subnetResourceId: networking.outputs.subnetResourceId
     nsgResourceId: networking.outputs.nsgResourceId
@@ -112,6 +119,116 @@ module cosmosDb 'modules/cosmos-db.bicep' = {
     tags: tags
     logAnalyticsWorkspaceResourceId: logAnalytics.outputs.resourceId
   }
+}
+
+// ============================================================================
+// VM Monitoring — Azure Monitor Agent + Data Collection Rule Association
+// ============================================================================
+
+resource vmResource 'Microsoft.Compute/virtualMachines@2024-07-01' existing = {
+  name: vmName
+}
+
+resource vmAmaExtension 'Microsoft.Compute/virtualMachines/extensions@2024-07-01' = {
+  parent: vmResource
+  name: 'AzureMonitorLinuxAgent'
+  location: location
+  properties: {
+    publisher: 'Microsoft.Azure.Monitor'
+    type: 'AzureMonitorLinuxAgent'
+    typeHandlerVersion: '1.0'
+    autoUpgradeMinorVersion: true
+    enableAutomaticUpgrade: true
+  }
+}
+
+resource vmTelemetryDcr 'Microsoft.Insights/dataCollectionRules@2024-03-11' = {
+  name: dataCollectionRuleName
+  location: location
+  kind: 'Linux'
+  tags: tags
+  properties: {
+    description: 'Collect Linux VM heartbeat, syslog, and key performance counters'
+    destinations: {
+      logAnalytics: [
+        {
+          name: 'logAnalyticsDestination'
+          workspaceResourceId: logAnalytics.outputs.resourceId
+        }
+      ]
+    }
+    dataSources: {
+      syslog: [
+        {
+          name: 'syslogDataSource'
+          streams: [
+            'Microsoft-Syslog'
+          ]
+          facilityNames: [
+            'auth'
+            'authpriv'
+            'cron'
+            'daemon'
+            'kern'
+            'syslog'
+            'user'
+          ]
+          logLevels: [
+            'Warning'
+            'Error'
+            'Critical'
+            'Alert'
+            'Emergency'
+          ]
+        }
+      ]
+      performanceCounters: [
+        {
+          name: 'perfCounterDataSource'
+          streams: [
+            'Microsoft-Perf'
+          ]
+          samplingFrequencyInSeconds: 60
+          counterSpecifiers: [
+            '\\Processor(_Total)\\% Processor Time'
+            '\\Memory\\% Used Memory'
+            '\\Logical Disk(_Total)\\% Used Inodes'
+            '\\Logical Disk(_Total)\\% Used Space'
+          ]
+        }
+      ]
+    }
+    dataFlows: [
+      {
+        streams: [
+          'Microsoft-Syslog'
+        ]
+        destinations: [
+          'logAnalyticsDestination'
+        ]
+      }
+      {
+        streams: [
+          'Microsoft-Perf'
+        ]
+        destinations: [
+          'logAnalyticsDestination'
+        ]
+      }
+    ]
+  }
+}
+
+resource vmDcrAssociation 'Microsoft.Insights/dataCollectionRuleAssociations@2024-03-11' = {
+  name: '${vmName}-ama-association'
+  scope: vmResource
+  properties: {
+    dataCollectionRuleId: vmTelemetryDcr.id
+    description: 'Associate Linux VM with DCR for Heartbeat and operational telemetry'
+  }
+  dependsOn: [
+    vmAmaExtension
+  ]
 }
 
 // ============================================================================
@@ -164,6 +281,9 @@ output cosmosEndpoint string = cosmosDb.outputs.endpoint
 
 @description('Cosmos DB account name')
 output cosmosAccountName string = cosmosDb.outputs.resourceName
+
+@description('Data Collection Rule ID for VM telemetry')
+output vmTelemetryDcrId string = vmTelemetryDcr.id
 
 @description('SSH connection command')
 output sshCommand string = 'ssh azureuser@<public-ip>'
