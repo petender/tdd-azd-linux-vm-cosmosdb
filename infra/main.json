@@ -4,8 +4,8 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.47.16.16243",
-      "templateHash": "9153094115697373860"
+      "version": "0.50.24.23643",
+      "templateHash": "4146322615943140021"
     }
   },
   "parameters": {
@@ -49,6 +49,13 @@
       "type": "securestring",
       "metadata": {
         "description": "SSH public key for VM authentication. Provide via AZURE_VM_SSH_PUBLIC_KEY env var."
+      }
+    },
+    "sshSourceAddressPrefix": {
+      "type": "string",
+      "defaultValue": "*",
+      "metadata": {
+        "description": "Source CIDR allowed to SSH; use a public IP CIDR /32."
       }
     }
   },
@@ -242,8 +249,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.47.16.16243",
-              "templateHash": "483437073714920651"
+              "version": "0.50.24.23643",
+              "templateHash": "4172611480376955768"
             }
           },
           "parameters": {
@@ -3623,6 +3630,9 @@
           },
           "tags": {
             "value": "[variables('tags')]"
+          },
+          "sshSourceAddressPrefix": {
+            "value": "[parameters('sshSourceAddressPrefix')]"
           }
         },
         "template": {
@@ -3631,8 +3641,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.47.16.16243",
-              "templateHash": "6573443791472158252"
+              "version": "0.50.24.23643",
+              "templateHash": "9427006527048039460"
             }
           },
           "parameters": {
@@ -3658,6 +3668,13 @@
               "type": "object",
               "metadata": {
                 "description": "Resource tags"
+              }
+            },
+            "sshSourceAddressPrefix": {
+              "type": "string",
+              "defaultValue": "*",
+              "metadata": {
+                "description": "Source address prefix allowed for SSH"
               }
             }
           },
@@ -3692,7 +3709,7 @@
                           "protocol": "Tcp",
                           "sourcePortRange": "*",
                           "destinationPortRange": "22",
-                          "sourceAddressPrefix": "*",
+                          "sourceAddressPrefix": "[parameters('sshSourceAddressPrefix')]",
                           "destinationAddressPrefix": "*"
                         }
                       },
@@ -6246,8 +6263,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.47.16.16243",
-              "templateHash": "4288842441773742863"
+              "version": "0.50.24.23643",
+              "templateHash": "12242726855356968535"
             }
           },
           "parameters": {
@@ -6340,8 +6357,8 @@
                   "imageReference": {
                     "value": {
                       "publisher": "Canonical",
-                      "offer": "0001-com-ubuntu-server-jammy",
-                      "sku": "22_04-lts-gen2",
+                      "offer": "ubuntu-24_04-lts",
+                      "sku": "server",
                       "version": "latest"
                     }
                   },
@@ -15815,8 +15832,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.47.16.16243",
-              "templateHash": "11017036394449577264"
+              "version": "0.50.24.23643",
+              "templateHash": "14591019678400232498"
             }
           },
           "parameters": {
