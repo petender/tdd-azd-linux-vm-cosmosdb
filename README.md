@@ -51,6 +51,7 @@ because the deployer principal receives a Cosmos DB SQL role assignment.
 
    ```shell
    azd env set AZURE_VM_SSH_PUBLIC_KEY "$(Get-Content ~/.ssh/id_rsa.pub)"
+   azd env set AZURE_SSH_SOURCE_ADDRESS_PREFIX "<your-public-ip>/32"
    azd up
    ```
 
@@ -95,7 +96,7 @@ workspace.
 
 The scenario is a two-tier IaaS + PaaS pattern:
 
-- **Compute tier** — Ubuntu 22.04 LTS VM (`Standard_D2as_v7` in the current
+- **Compute tier** — Ubuntu 24.04 LTS VM (`Standard_D2as_v7` in the current
   deployment) hosting the `LinuxVmCosmosdb.Web` .NET 10 Razor Pages app as
   a systemd unit `logistics-web.service` listening on TCP/8080.
 - **Data tier** — Azure Cosmos DB NoSQL account in serverless mode with

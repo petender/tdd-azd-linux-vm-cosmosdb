@@ -41,8 +41,8 @@ module vm 'br/public:avm/res/compute/virtual-machine:0.22.1' = {
     availabilityZone: 1
     imageReference: {
       publisher: 'Canonical'
-      offer: '0001-com-ubuntu-server-jammy'
-      sku: '22_04-lts-gen2'
+      offer: '0001-com-ubuntu-server-noble'
+      sku: '24_04-lts-gen2'
       version: 'latest'
     }
     osDisk: {

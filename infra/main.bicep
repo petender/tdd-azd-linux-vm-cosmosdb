@@ -25,6 +25,9 @@ param principalId string = ''
 @secure()
 param sshPublicKey string
 
+@description('Source CIDR allowed to SSH; use a public IP CIDR /32.')
+param sshSourceAddressPrefix string = '*'
+
 // ============================================================================
 // Variables
 // ============================================================================
@@ -84,6 +87,7 @@ module networking 'modules/networking.bicep' = {
     vnetName: vnetName
     location: location
     tags: tags
+    sshSourceAddressPrefix: sshSourceAddressPrefix
   }
 }
 

@@ -10,6 +10,9 @@ param location string
 @description('Resource tags')
 param tags object
 
+@description('Source address prefix allowed for SSH')
+param sshSourceAddressPrefix string = '*'
+
 // ============================================================================
 // Network Security Group (AVM)
 // ============================================================================
@@ -30,7 +33,7 @@ module nsg 'br/public:avm/res/network/network-security-group:0.5.3' = {
           protocol: 'Tcp'
           sourcePortRange: '*'
           destinationPortRange: '22'
-          sourceAddressPrefix: '*'
+          sourceAddressPrefix: sshSourceAddressPrefix
           destinationAddressPrefix: '*'
         }
       }
